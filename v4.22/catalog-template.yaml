@@ -6,4 +6,4 @@ Stable:
   Bundles:
     - Image: registry.redhat.io/leader-worker-set/lws-operator-bundle@sha256:f641cf3b2d6659e26eb0ae49c67a3416152a2fbc2f26f490889a2bd169b9ea06
     - Image: registry.redhat.io/leader-worker-set/lws-operator-bundle@sha256:7f63fded6b56f45004eb35fbe144d9c1d0a3bbea0c9c268df85a6f98a48d4862
-    - Image: registry.redhat.io/leader-worker-set/lws-operator-bundle@sha256:31cdeda5a2b722bdf0b0b8b3fcbb255c3d8b60d9627bf97aad17a336ce3b884b
+    - Image: registry.redhat.io/leader-worker-set/lws-operator-bundle@sha256:4d503a30bee92f7b3d8b1e17fcd9632cdd1be4d4c918d365501dcb952579350a
