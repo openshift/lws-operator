@@ -302,7 +302,7 @@
     "schema": "olm.bundle",
     "name": "leader-worker-set.v1.1.0",
     "package": "leader-worker-set",
-    "image": "registry.redhat.io/leader-worker-set/lws-operator-bundle@sha256:2b8d34b93e111526537373cd42a6f55a1ecdcc493ee98643bc22c26f3f3bf2d6",
+    "image": "registry.redhat.io/leader-worker-set/lws-operator-bundle@sha256:31cdeda5a2b722bdf0b0b8b3fcbb255c3d8b60d9627bf97aad17a336ce3b884b",
     "properties": [
         {
             "type": "olm.gvk",
@@ -416,15 +416,15 @@
     "relatedImages": [
         {
             "name": "",
-            "image": "registry.redhat.io/leader-worker-set/lws-operator-bundle@sha256:2b8d34b93e111526537373cd42a6f55a1ecdcc493ee98643bc22c26f3f3bf2d6"
+            "image": "registry.redhat.io/leader-worker-set/lws-operator-bundle@sha256:31cdeda5a2b722bdf0b0b8b3fcbb255c3d8b60d9627bf97aad17a336ce3b884b"
         },
         {
             "name": "lws-operator",
-            "image": "registry.redhat.io/leader-worker-set/lws-rhel9-operator@sha256:ec4b34a269709e71bd920027b6f19abcdfc97f58c68b7aa72362c969394ebc83"
+            "image": "registry.redhat.io/leader-worker-set/lws-rhel9-operator@sha256:cb0db9edabb145cbbae6082d35d82a5e960b599e09850f3eb18b64db9cf92521"
         },
         {
             "name": "lws",
-            "image": "registry.redhat.io/leader-worker-set/lws-rhel9@sha256:c18a3b5e2e30f1d834582f9026556628717f12c64edce8022c59fee32216890e"
+            "image": "registry.redhat.io/leader-worker-set/lws-rhel9@sha256:59a6ec60df5e3f03036e7eb4144b36e68a37525f8d2ca4abaf9ac73b97507ae4"
         }
     ]
 }
