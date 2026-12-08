@@ -187,6 +187,12 @@ rules:
     - patch
     - update
     - watch
+- apiGroups:
+    - leaderworkerset.x-k8s.io
+  resources:
+    - leaderworkersets
+  verbs:
+    - manage-metadata
 - nonResourceURLs:
     - /metrics
   verbs:
