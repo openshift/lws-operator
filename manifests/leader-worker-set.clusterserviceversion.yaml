@@ -61,7 +61,7 @@ metadata:
     operatorframework.io/cluster-monitoring: "true"
     operatorframework.io/suggested-namespace: "openshift-lws-operator"
     console.openshift.io/operator-monitoring-default: "true"
-  name: leader-worker-set.v1.1.0
+  name: leader-worker-set.v1.2.0
   namespace: openshift-lws-operator
   labels:
     operatorframework.io/arch.amd64: supported
@@ -335,12 +335,6 @@ spec:
                 - patch
                 - update
                 - watch
-            - apiGroups:
-                - leaderworkerset.x-k8s.io
-              resources:
-                - leaderworkersets
-              verbs:
-                - manage-metadata
             - nonResourceURLs:
                 - /metrics
               verbs:
@@ -577,4 +571,4 @@ spec:
       name: lws
     - image: ${OPERATOR_IMAGE}
       name: lws-operator
-  version: 1.1.0
+  version: 1.2.0
