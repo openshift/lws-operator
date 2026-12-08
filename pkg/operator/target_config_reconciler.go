@@ -188,6 +188,16 @@ func (c *TargetConfigReconciler) sync(ctx context.Context, syncCtx factory.SyncC
 		return err
 	}
 
+	_, _, err = c.manageClusterRoleMetadataWriter(ctx, ownerReference)
+	if err != nil {
+		return err
+	}
+
+	_, _, err = c.manageClusterRoleBindingMetadataWriter(ctx, ownerReference)
+	if err != nil {
+		return err
+	}
+
 	_, _, err = c.manageRole(ctx, ownerReference)
 	if err != nil {
 		return err
@@ -267,6 +277,16 @@ func (c *TargetConfigReconciler) sync(ctx context.Context, syncCtx factory.SyncC
 	}
 
 	_, _, err = c.manageValidatingWebhook(ctx, ownerReference)
+	if err != nil {
+		return err
+	}
+
+	_, _, err = c.manageValidatingAdmissionPolicy(ctx, ownerReference)
+	if err != nil {
+		return err
+	}
+
+	_, _, err = c.manageValidatingAdmissionPolicyBinding(ctx, ownerReference)
 	if err != nil {
 		return err
 	}
@@ -435,6 +455,52 @@ func (c *TargetConfigReconciler) manageClusterRoleBindingProxy(ctx context.Conte
 	}
 
 	return resourceapply.ApplyClusterRoleBinding(ctx, c.kubeClient.RbacV1(), c.eventRecorder, required)
+}
+
+func (c *TargetConfigReconciler) manageClusterRoleMetadataWriter(ctx context.Context, ownerReference metav1.OwnerReference) (*rbacv1.ClusterRole, bool, error) {
+	required := resourceread.ReadClusterRoleV1OrDie(bindata.MustAsset("assets/lws-controller-generated/rbac.authorization.k8s.io_v1_clusterrole_lws-metadata-writer.yaml"))
+	required.OwnerReferences = []metav1.OwnerReference{
+		ownerReference,
+	}
+
+	return resourceapply.ApplyClusterRole(ctx, c.kubeClient.RbacV1(), c.eventRecorder, required)
+}
+
+func (c *TargetConfigReconciler) manageClusterRoleBindingMetadataWriter(ctx context.Context, ownerReference metav1.OwnerReference) (*rbacv1.ClusterRoleBinding, bool, error) {
+	required := resourceread.ReadClusterRoleBindingV1OrDie(bindata.MustAsset("assets/lws-controller-generated/rbac.authorization.k8s.io_v1_clusterrolebinding_lws-metadata-writer.yaml"))
+	required.OwnerReferences = []metav1.OwnerReference{
+		ownerReference,
+	}
+
+	for i := range required.Subjects {
+		required.Subjects[i].Namespace = c.namespace
+	}
+
+	return resourceapply.ApplyClusterRoleBinding(ctx, c.kubeClient.RbacV1(), c.eventRecorder, required)
+}
+
+func (c *TargetConfigReconciler) manageValidatingAdmissionPolicy(ctx context.Context, ownerReference metav1.OwnerReference) (*admissionv1.ValidatingAdmissionPolicy, bool, error) {
+	required := resourceread.ReadValidatingAdmissionPolicyV1OrDie(bindata.MustAsset("assets/lws-controller-generated/admissionregistration.k8s.io_v1_validatingadmissionpolicy_lws-metadata-protection.yaml"))
+	// ValidatingAdmissionPolicies are cluster-scoped: clear the namespace
+	// injected into the asset by the kustomize build.
+	required.Namespace = ""
+	required.OwnerReferences = []metav1.OwnerReference{
+		ownerReference,
+	}
+
+	return resourceapply.ApplyValidatingAdmissionPolicyV1(ctx, c.kubeClient.AdmissionregistrationV1(), c.eventRecorder, required, c.resourceCache)
+}
+
+func (c *TargetConfigReconciler) manageValidatingAdmissionPolicyBinding(ctx context.Context, ownerReference metav1.OwnerReference) (*admissionv1.ValidatingAdmissionPolicyBinding, bool, error) {
+	required := resourceread.ReadValidatingAdmissionPolicyBindingV1OrDie(bindata.MustAsset("assets/lws-controller-generated/admissionregistration.k8s.io_v1_validatingadmissionpolicybinding_lws-metadata-protection.yaml"))
+	// ValidatingAdmissionPolicyBindings are cluster-scoped: clear the
+	// namespace injected into the asset by the kustomize build.
+	required.Namespace = ""
+	required.OwnerReferences = []metav1.OwnerReference{
+		ownerReference,
+	}
+
+	return resourceapply.ApplyValidatingAdmissionPolicyBindingV1(ctx, c.kubeClient.AdmissionregistrationV1(), c.eventRecorder, required, c.resourceCache)
 }
 
 func (c *TargetConfigReconciler) manageIssuerCR(ctx context.Context, ownerReference metav1.OwnerReference) (*unstructured.Unstructured, bool, error) {
