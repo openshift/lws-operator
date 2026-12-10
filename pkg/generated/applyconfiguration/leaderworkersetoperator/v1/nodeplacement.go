@@ -30,12 +30,14 @@ type NodePlacementApplyConfiguration struct {
 	// If set, the specified selector replaces the nodeSelector on the operand deployment pod template.
 	//
 	// If unset, the operand deployment keeps any nodeSelector from the upstream manifest.
+	//
 	NodeSelector map[string]string `json:"nodeSelector,omitempty"`
 	// tolerations is a list of tolerations applied to lws-controller-manager pods.
 	//
 	// If set, the specified tolerations replace tolerations on the operand deployment pod template.
 	//
 	// If unset, the operand deployment keeps any tolerations from the upstream manifest.
+	//
 	Tolerations []corev1.Toleration `json:"tolerations,omitempty"`
 }
 

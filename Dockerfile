@@ -1,4 +1,4 @@
-FROM registry.redhat.io/openshift/golang-builder:golang-builder-v1.26-rhel9 AS builder
+FROM registry.redhat.io/openshift/golang-builder:golang-builder-v1.27-rhel9 AS builder
 WORKDIR /go/src/github.com/openshift/lws-operator
 COPY . .
 RUN make build --warn-undefined-variables
