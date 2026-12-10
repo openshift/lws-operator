@@ -35,6 +35,12 @@
             "skips": [
                 "leader-worker-set.v1.0.0"
             ]
+        },
+        {
+            "name": "leader-worker-set.v1.1.1",
+            "skips": [
+                "leader-worker-set.v1.1.0"
+            ]
         }
     ]
 }
@@ -425,6 +431,136 @@
         {
             "name": "lws",
             "image": "registry.redhat.io/leader-worker-set/lws-rhel9@sha256:4a90a1941bd69574fcac033d2e4befc657491a702f6e621927f70720cbe73111"
+        }
+    ]
+}
+{
+    "schema": "olm.bundle",
+    "name": "leader-worker-set.v1.1.1",
+    "package": "leader-worker-set",
+    "image": "registry.redhat.io/leader-worker-set/lws-operator-bundle@sha256:4f82b49750c277b9f2b51be065b3f7254341eee930ef8638bd0437ae8e201b56",
+    "properties": [
+        {
+            "type": "olm.gvk",
+            "value": {
+                "group": "operator.openshift.io",
+                "kind": "LeaderWorkerSetOperator",
+                "version": "v1"
+            }
+        },
+        {
+            "type": "olm.package",
+            "value": {
+                "packageName": "leader-worker-set",
+                "version": "1.1.1"
+            }
+        },
+        {
+            "type": "olm.csv.metadata",
+            "value": {
+                "annotations": {
+                    "alm-examples": "[\n  {\n    \"apiVersion\": \"operator.openshift.io/v1\",\n    \"kind\": \"LeaderWorkerSetOperator\",\n    \"metadata\": {\n      \"name\": \"cluster\"\n    },\n    \"spec\": {\n      \"logLevel\": \"Normal\",\n      \"managementState\": \"Managed\",\n      \"operatorLogLevel\": \"Normal\"\n    }\n  },\n  {\n    \"apiVersion\": \"operator.openshift.io/v1\",\n    \"kind\": \"LeaderWorkerSetOperator\",\n    \"metadata\": {\n      \"name\": \"cluster\"\n    },\n    \"spec\": {\n      \"logLevel\": \"Normal\",\n      \"managementState\": \"Managed\",\n      \"operatorLogLevel\": \"Normal\",\n      \"nodePlacement\": {\n        \"nodeSelector\": {\n          \"node-role.kubernetes.io/infra\": \"\"\n        },\n        \"tolerations\": [\n          {\n            \"key\": \"node-role.kubernetes.io/infra\",\n            \"operator\": \"Exists\",\n            \"effect\": \"NoSchedule\"\n          }\n        ]\n      }\n    }\n  }\n]",
+                    "capabilities": "Basic Install",
+                    "categories": "OpenShift Optional",
+                    "console.openshift.io/operator-monitoring-default": "true",
+                    "createdAt": "2025-04-14T08:12:51Z",
+                    "features.operators.openshift.io/cnf": "false",
+                    "features.operators.openshift.io/cni": "false",
+                    "features.operators.openshift.io/csi": "false",
+                    "features.operators.openshift.io/disconnected": "true",
+                    "features.operators.openshift.io/fips-compliant": "true",
+                    "features.operators.openshift.io/proxy-aware": "false",
+                    "features.operators.openshift.io/tls-profiles": "false",
+                    "features.operators.openshift.io/token-auth-aws": "false",
+                    "features.operators.openshift.io/token-auth-azure": "false",
+                    "features.operators.openshift.io/token-auth-gcp": "false",
+                    "operatorframework.io/cluster-monitoring": "true",
+                    "operatorframework.io/suggested-namespace": "openshift-lws-operator",
+                    "operators.openshift.io/valid-subscription": "[\"OpenShift Container Platform\", \"OpenShift Platform Plus\"]",
+                    "operators.operatorframework.io/builder": "operator-sdk-v1.34.2",
+                    "repository": "https://github.com/openshift/lws-operator",
+                    "support": "Red Hat, Inc."
+                },
+                "apiServiceDefinitions": {},
+                "crdDescriptions": {
+                    "owned": [
+                        {
+                            "name": "leaderworkersetoperators.operator.openshift.io",
+                            "version": "v1",
+                            "kind": "LeaderWorkerSetOperator"
+                        }
+                    ]
+                },
+                "description": "Leader Worker Set Operator is based on the [LWS](https://lws.sigs.k8s.io/docs/) open source project.\nLeader Worker Set: An API for deploying a group of pods as a unit of replication. \nIt aims to address common deployment patterns of AI/ML inference workloads, \nespecially multi-host inference workloads where the LLM will be sharded and run across multiple devices on multiple nodes.\n",
+                "displayName": "Leader Worker Set Operator",
+                "installModes": [
+                    {
+                        "type": "OwnNamespace",
+                        "supported": true
+                    },
+                    {
+                        "type": "SingleNamespace",
+                        "supported": false
+                    },
+                    {
+                        "type": "MultiNamespace",
+                        "supported": false
+                    },
+                    {
+                        "type": "AllNamespaces",
+                        "supported": false
+                    }
+                ],
+                "keywords": [
+                    "leader-worker-set"
+                ],
+                "labels": {
+                    "operatorframework.io/arch.amd64": "supported",
+                    "operatorframework.io/arch.arm64": "supported",
+                    "operatorframework.io/arch.ppc64le": "supported",
+                    "operatorframework.io/arch.s390x": "supported"
+                },
+                "links": [
+                    {
+                        "name": "Leader Worker Set",
+                        "url": "https://lws.sigs.k8s.io/docs/overview/"
+                    },
+                    {
+                        "name": "Operand Source Code",
+                        "url": "https://github.com/openshift/kubernetes-sigs-lws"
+                    },
+                    {
+                        "name": "Operator Source Code",
+                        "url": "https://github.com/openshift/lws-operator"
+                    }
+                ],
+                "maintainers": [
+                    {
+                        "name": "Red Hat",
+                        "email": "support@redhat.com"
+                    }
+                ],
+                "maturity": "alpha",
+                "minKubeVersion": "1.30.0",
+                "provider": {
+                    "name": "Red Hat",
+                    "url": "https://github.com/openshift/lws-operator"
+                }
+            }
+        }
+    ],
+    "relatedImages": [
+        {
+            "name": "",
+            "image": "registry.redhat.io/leader-worker-set/lws-operator-bundle@sha256:4f82b49750c277b9f2b51be065b3f7254341eee930ef8638bd0437ae8e201b56"
+        },
+        {
+            "name": "lws-operator",
+            "image": "registry.redhat.io/leader-worker-set/lws-rhel9-operator@sha256:ced17eeb946ad88716e5bfa6a0d7eb58f558e7a452415e99ecb1620e5db7a73b"
+        },
+        {
+            "name": "lws",
+            "image": "registry.redhat.io/leader-worker-set/lws-rhel9@sha256:39373a3b2b7f12fb80b2ffddb1e95e964390c2299efe8f290cdf8dbd62019635"
         }
     ]
 }
