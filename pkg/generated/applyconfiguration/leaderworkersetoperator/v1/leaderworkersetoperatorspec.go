@@ -35,6 +35,7 @@ type LeaderWorkerSetOperatorSpecApplyConfiguration struct {
 	// When set, each specified field within nodePlacement replaces the corresponding field on the
 	// operand deployment pod template. Omitted fields within nodePlacement leave the upstream
 	// operand manifest values unchanged.
+	//
 	NodePlacement *NodePlacementApplyConfiguration `json:"nodePlacement,omitempty"`
 }
 
