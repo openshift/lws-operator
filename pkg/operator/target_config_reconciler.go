@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"sigs.k8s.io/yaml"
+
 	admissionv1 "k8s.io/api/admissionregistration/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -46,6 +48,11 @@ const (
 	CertManagerInjectCaAnnotation = "cert-manager.io/inject-ca-from"
 	// PrometheusClientCertsPath is a mounted secret in the openshift-monitoring prometheus
 	PrometheusClientCertsPath = "/etc/prometheus/secrets/metrics-client-certs/"
+
+	// WorkloadAwareSchedulingFeatureGate is the LWS feature gate that enables spec.scheduling support.
+	WorkloadAwareSchedulingFeatureGate = "WorkloadAwareScheduling"
+	// KubernetesSchedulerProvider is the gang scheduling provider that uses the native scheduling.k8s.io PodGroup/Workload APIs.
+	KubernetesSchedulerProvider = "kubernetes"
 )
 
 type TargetConfigReconciler struct {
@@ -323,6 +330,23 @@ func (c *TargetConfigReconciler) sync(ctx context.Context, syncCtx factory.SyncC
 
 func (c *TargetConfigReconciler) manageConfigmap(ctx context.Context, ownerReference metav1.OwnerReference) (*corev1.ConfigMap, bool, error) {
 	configData := bindata.MustAsset("assets/lws-controller-config/config.yaml")
+
+	// Enable native Workload-Aware Scheduling (gang scheduling) only when the cluster serves the
+	// scheduling.k8s.io/v1beta1 PodGroup and Workload APIs. Those APIs are only available on clusters
+	// with the WorkloadAwareScheduling feature enabled (e.g. OpenShift 5.1 Tech Preview), so this also
+	// gates the feature to supported clusters. Both settings are required; without schedulerProvider
+	// the operand's webhook rejects spec.scheduling.
+	wasEnabled, err := c.workloadAwareSchedulingAPIsRegistered()
+	if err != nil {
+		return nil, false, fmt.Errorf("unable to determine whether the workload aware scheduling APIs are registered: %w", err)
+	}
+	if wasEnabled {
+		configData, err = withWorkloadAwareSchedulingConfig(configData)
+		if err != nil {
+			return nil, false, fmt.Errorf("unable to render the workload aware scheduling configuration: %w", err)
+		}
+	}
+
 	required := resourceread.ReadConfigMapV1OrDie(bindata.MustAsset("assets/lws-controller/configmap.yaml"))
 	required.Namespace = c.namespace
 	required.OwnerReferences = []metav1.OwnerReference{
@@ -333,6 +357,41 @@ func (c *TargetConfigReconciler) manageConfigmap(ctx context.Context, ownerRefer
 	}
 
 	return resourceapply.ApplyConfigMap(ctx, c.kubeClient.CoreV1(), c.eventRecorder, required)
+}
+
+// workloadAwareSchedulingAPIsRegistered reports whether the scheduling.k8s.io/v1beta1 Workload and PodGroup
+// APIs, which back native Workload-Aware Scheduling, are served by the API server.
+func (c *TargetConfigReconciler) workloadAwareSchedulingAPIsRegistered() (bool, error) {
+	for _, kind := range []string{"Workload", "PodGroup"} {
+		found, err := isResourceRegistered(c.discoveryClient, schema.GroupVersionKind{
+			Group:   "scheduling.k8s.io",
+			Version: "v1beta1",
+			Kind:    kind,
+		})
+		if err != nil {
+			return false, err
+		}
+		if !found {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+// withWorkloadAwareSchedulingConfig returns the controller_manager_config.yaml contents with native
+// Workload-Aware Scheduling enabled. Other settings from the base configuration are preserved.
+func withWorkloadAwareSchedulingConfig(configData []byte) ([]byte, error) {
+	config := map[string]interface{}{}
+	if err := yaml.Unmarshal(configData, &config); err != nil {
+		return nil, err
+	}
+	config["featureGates"] = map[string]interface{}{
+		WorkloadAwareSchedulingFeatureGate: true,
+	}
+	config["gangSchedulingManagement"] = map[string]interface{}{
+		"schedulerProvider": KubernetesSchedulerProvider,
+	}
+	return yaml.Marshal(config)
 }
 
 func (c *TargetConfigReconciler) checkSecretReady(secretName string) (*corev1.Secret, bool, error) {

@@ -168,3 +168,21 @@ Run operand e2e test
 ```sh
 make test-e2e-operand
 ```
+
+### Workload-Aware Scheduling e2e (OCP 5.1 Tech Preview)
+
+Runs the upstream `WorkloadAwareScheduling`-labeled gang scheduling tests (cloned from `operand-git-ref`) against an OpenShift 5.1 Tech Preview cluster:
+```sh
+export KUBECONFIG=/path/to/tp-5.1.kubeconfig
+export OPERATOR_IMAGE=<operator-image>
+export RELATED_IMAGE_OPERAND_IMAGE=<operand-image>
+make test-e2e-operand-was
+```
+
+Prerequisites on the cluster:
+- OCP 5.1 with the Tech Preview feature set enabled (`oc patch featuregate cluster --type=merge -p '{"spec":{"featureSet":"TechPreviewNoUpgrade"}}'`); this enables `GenericWorkload`, and the kube-apiserver operator then serves `scheduling.k8s.io/v1beta1` (verified via `oc get --raw=/apis/scheduling.k8s.io/v1beta1`)
+- `kube-scheduler` and control plane static pods with the `GenericWorkload` feature gate (handled automatically by the Tech Preview feature set)
+- cluster-admin credentials (the tests create namespaces and patch node status to advertise a fake extended resource in one test)
+- Pull access to `docker.io/nginxinc/nginx-unprivileged:1.27` for the test pods (mirror it for disconnected clusters)
+
+The operator detects the WAS APIs via discovery and enables `featureGates.WorkloadAwareScheduling` and `gangSchedulingManagement.schedulerProvider: kubernetes` in the operand config automatically; the e2e run validates the full chain. The upstream suite requires `SCHEDULER_PROVIDER=kubernetes` and fails fast in `BeforeSuite` if the APIs are not served. Do not run this against production or shared clusters.

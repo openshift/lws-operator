@@ -95,7 +95,7 @@ The CR must be named `cluster` (enforced via CEL validation).
 9. **cert-manager Issuer** — creates self-signed Issuer CR via dynamic client
 10. **cert-manager Certificates** — creates webhook serving cert and metrics cert with DNS name substitution (`SERVICE_NAME`, `SERVICE_NAMESPACE`)
 11. **Secret readiness** — verifies webhook and metrics TLS secrets have `tls.crt` and `tls.key` populated; tracks resource versions in spec annotations
-12. **ConfigMap** — applies controller configuration ConfigMap
+12. **ConfigMap** — applies controller configuration ConfigMap. When the cluster serves the `scheduling.k8s.io/v1beta1` `Workload` and `PodGroup` APIs (only available where the WorkloadAwareScheduling feature is enabled, e.g. OpenShift 5.1 Tech Preview), the rendered `controller_manager_config.yaml` is extended with `featureGates.WorkloadAwareScheduling: true` and `gangSchedulingManagement.schedulerProvider: kubernetes` to enable native Workload-Aware Scheduling (gang scheduling) in the operand. Both settings are required; without `schedulerProvider` the operand's webhook rejects `spec.scheduling`. The config change rolls the operand Deployment via the config resource-version pod template annotation
 13. **CRD** — applies LeaderWorkerSet CRD with conversion webhook namespace substitution and cert-manager CA injection; preserves existing CA bundle
 14. **ServiceAccount** — applies controller-manager ServiceAccount
 15. **Controller Service** — applies metrics service
@@ -161,7 +161,7 @@ Uses `build-machinery-go`. Key targets:
 
 **Operand E2E tests**: `make test-e2e-operand` clones the upstream LWS repository and runs its test suite against the deployed operand.
 
-Run E2E with: `make test-e2e` (requires `OPERATOR_IMAGE`, `RELATED_IMAGE_OPERAND_IMAGE`, `KUBECONFIG` env vars). The `hack/e2e-test.sh` script deploys cert-manager, then the operator via `oc apply -f deploy/`, then runs the Ginkgo test suite.
+Run E2E with: `make test-e2e` (requires `OPERATOR_IMAGE`, `RELATED_IMAGE_OPERAND_IMAGE`, `KUBECONFIG` env vars). The `hack/e2e-test.sh` script deploys cert-manager, then the operator via `oc apply -f deploy/`, then runs the Ginkgo test suite. Pass `--skip-cert-manager-install` and/or `--skip-lws-install` to the script (or set `SKIP_CERT_MANAGER_INSTALL=true` / `SKIP_LWS_INSTALL=true`) when cert-manager or the operator are already installed. Set `E2E_SKIP` to a regex to skip matching specs (e.g. `make test-e2e-operand-was` skips the "Should keep the gang pending until enough capacity is available" spec, whose capacity-blocker pod violates the restricted PodSecurity admission on OCP).
 
 ## Namespace
 
