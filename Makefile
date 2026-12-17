@@ -36,6 +36,8 @@ IMAGE_REGISTRY := registry.ci.openshift.org
 # $3 - Dockerfile path
 # $4 - context directory for image build
 $(call build-image,ocp-lws-operator,$(IMAGE_REGISTRY)/ocp/4.20:lws-operator, ./Dockerfile,.)
+# LWS operand image, built from the kubernetes-sigs/lws submodule at upstream/lws/src.
+$(call build-image,ocp-lws-operand,$(IMAGE_REGISTRY)/ocp/4.20:lws-operand, ./Dockerfile.ci.lws,.)
 
 $(call verify-golang-versions,Dockerfile.ci)
 
@@ -62,9 +64,45 @@ generate-clients:
 	GO=GO111MODULE=on GOFLAGS=-mod=readonly hack/update-codegen.sh
 .PHONY: generate-clients
 
-generate-controller-manifests:
+generate-controller-manifests: submodule-init
 	hack/update-lws-controller-manifests.sh
 .PHONY: generate-controller-manifests
+
+# The LWS operand source is the kubernetes-sigs/lws submodule at upstream/lws/src,
+# tracking upstream main. See docs/upstream-submodule.md.
+submodule-init:
+	git submodule update --init upstream/lws/src
+.PHONY: submodule-init
+
+# Move the submodule to the latest commit on upstream main.
+submodule-update:
+	git submodule update --init --remote upstream/lws/src
+.PHONY: submodule-update
+
+# Bump the submodule and regenerate the operand manifests in one step.
+submodule-workflow: submodule-update generate-controller-manifests
+.PHONY: submodule-workflow
+
+# Build the operand binary from the submodule (output: upstream/lws/src/bin/manager).
+build-operand: submodule-init
+	upstream/lws/build.sh
+.PHONY: build-operand
+
+# Build the operand container image from the submodule.
+# Override OPERAND_DOCKERFILE=Dockerfile.ci.lws to use the OpenShift CI base images.
+CONTAINER_TOOL ?= podman
+OPERAND_IMAGE ?= localhost/lws-operand:latest
+OPERAND_DOCKERFILE ?= Dockerfile.lws
+# Extra build flags, e.g. to build without Red Hat registry access:
+# OPERAND_BUILD_ARGS="--build-arg BUILDER_IMAGE=docker.io/library/golang:1.27 --build-arg GOEXPERIMENT="
+OPERAND_BUILD_ARGS ?=
+image-operand: submodule-init
+	$(CONTAINER_TOOL) build $(OPERAND_BUILD_ARGS) -f $(OPERAND_DOCKERFILE) -t $(OPERAND_IMAGE) .
+.PHONY: image-operand
+
+push-operand: image-operand
+	$(CONTAINER_TOOL) push $(OPERAND_IMAGE)
+.PHONY: push-operand
 
 update-cluster-service-version:
 	hack/update-cluster-service-version.sh
