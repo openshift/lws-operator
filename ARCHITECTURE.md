@@ -2,7 +2,7 @@
 
 ## Overview
 
-LeaderWorkerSet Operator is an OpenShift operator that deploys and manages the [LeaderWorkerSet (LWS) controller](https://github.com/kubernetes-sigs/lws) on OpenShift clusters via the [OpenShift fork](https://github.com/openshift/kubernetes-sigs-lws) (tracked by `operand-git-ref`). LeaderWorkerSet is a Kubernetes API for deploying groups of pods as a unit of replication, primarily targeting AI/ML inference workloads — especially multi-host inference where an LLM is sharded across multiple devices/nodes.
+LeaderWorkerSet Operator is an OpenShift operator that deploys and manages the [LeaderWorkerSet (LWS) controller](https://github.com/kubernetes-sigs/lws) on OpenShift clusters. The operand is built from a git submodule of upstream `kubernetes-sigs/lws` at `upstream/lws/src`, tracking `main` (see [docs/upstream-submodule.md](docs/upstream-submodule.md)). LeaderWorkerSet is a Kubernetes API for deploying groups of pods as a unit of replication, primarily targeting AI/ML inference workloads — especially multi-host inference where an LLM is sharded across multiple devices/nodes.
 
 The operator follows the operator-operand pattern: it manages the lifecycle of the LWS controller (the "operand"), which in turn manages `LeaderWorkerSet` custom resources created by end users.
 
@@ -138,7 +138,9 @@ Uses `build-machinery-go`. Key targets:
 | `make regen-crd` | Regenerate CRD from Go types using `controller-gen` |
 | `make generate` | Run all codegen (CRD + clients + controller manifests + CSV) |
 | `make generate-clients` | Generate typed clients/informers/listers |
-| `make generate-controller-manifests` | Pull upstream LWS manifests via kustomize |
+| `make generate-controller-manifests` | Generate operand manifests from the `upstream/lws/src` submodule via kustomize |
+| `make submodule-workflow` | Bump the submodule to upstream `main` and regenerate manifests |
+| `make build-operand` | Build the operand binary from the submodule |
 | `make generate-bundle` | Generate OLM bundle via operator-sdk |
 | `make clean` | Remove build artifacts |
 
@@ -159,7 +161,7 @@ Uses `build-machinery-go`. Key targets:
   - Removed: allows manual scaling of operand deployment
   - Restore to Managed: verifies original replica count is restored
 
-**Operand E2E tests**: `make test-e2e-operand` clones the upstream LWS repository and runs its test suite against the deployed operand.
+**Operand E2E tests**: `make test-e2e-operand` runs the upstream LWS test suite from the `upstream/lws/src` submodule against the deployed operand.
 
 Run E2E with: `make test-e2e` (requires `OPERATOR_IMAGE`, `RELATED_IMAGE_OPERAND_IMAGE`, `KUBECONFIG` env vars). The `hack/e2e-test.sh` script deploys cert-manager, then the operator via `oc apply -f deploy/`, then runs the Ginkgo test suite. Pass `--skip-cert-manager-install` and/or `--skip-lws-install` to the script (or set `SKIP_CERT_MANAGER_INSTALL=true` / `SKIP_LWS_INSTALL=true`) when cert-manager or the operator are already installed. Set `E2E_SKIP` to a regex to skip matching specs (e.g. `make test-e2e-operand-was` skips the "Should keep the gang pending until enough capacity is available" spec, whose capacity-blocker pod violates the restricted PodSecurity admission on OCP).
 
@@ -188,7 +190,7 @@ The operator and operand run in `openshift-lws-operator` (constant `operatorName
 | `test/e2e/testutils/` | Test client setup and helper functions |
 | `vendor/` | Vendored dependencies (don't modify directly) |
 | `.tekton/` | Tekton/Konflux CI pipeline definitions |
-| `operand-git-ref` | Upstream LWS git ref for manifest generation |
+| `upstream/lws/src` | kubernetes-sigs/lws submodule (tracks `main`): source for operand manifests, operand image, and operand e2e tests |
 
 ## Design Decisions
 

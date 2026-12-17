@@ -88,16 +88,16 @@ if [ -z "$OPERATOR_IMAGE" ]; then
   exit 1
 fi
 
-CLONE_PATH=""
-
 GINKGO_JUNIT_OPTS=""
 if [ -n "${ARTIFACT_DIR:-}" ]; then
   GINKGO_JUNIT_OPTS="--junit-report=${ARTIFACT_DIR}/junit_report.xml"
 fi
 
+GO_TOOLCHAIN_DIR=""
+
 function cleanup() {
-  if [ -n "$CLONE_PATH" ]; then
-    rm -rf "${CLONE_PATH}"
+  if [ -n "$GO_TOOLCHAIN_DIR" ]; then
+    rm -rf "${GO_TOOLCHAIN_DIR}"
   fi
   rm -rf "${KUBECTL_PATH}"
 }
@@ -137,19 +137,29 @@ function deploy_lws_operator {
 
 function run_e2e_operand_tests() {
   echo "Running e2e tests for operand"
-  CLONE_PATH="$(mktemp -d)"
-  BRANCH="$(cat "${SCRIPT_ROOT}/operand-git-ref")"
-  git clone -b "${BRANCH}" "https://github.com/openshift/kubernetes-sigs-lws" "${CLONE_PATH}"
-  pushd "${CLONE_PATH}"
+  # Upstream e2e tests come from the kubernetes-sigs/lws submodule, so they always
+  # match the operand source the manifests were generated from.
+  LWS_SRC="${SCRIPT_ROOT}/upstream/lws/src"
+  git -C "${SCRIPT_ROOT}" submodule update --init upstream/lws/src
+  GO_TOOLCHAIN_DIR="$(mktemp -d)"
+  pushd "${LWS_SRC}"
     GO_VERSION=$(grep "^go " go.mod | awk '{print $2}')
     MAJOR_GO_VERSION=$(echo "${GO_VERSION}" | awk -F'.' '{print $1"."$2}')
     echo "GO_VERSION: $GO_VERSION MAJOR_GO_VERSION: $MAJOR_GO_VERSION"
     if ! go version | grep -q "go${MAJOR_GO_VERSION}"; then
-      wget https://go.dev/dl/go"${GO_VERSION}".linux-amd64.tar.gz
-      tar -xzf "go${GO_VERSION}.linux-amd64.tar.gz"
-      export PATH=${CLONE_PATH}/go/bin:$PATH
+      wget -P "${GO_TOOLCHAIN_DIR}" https://go.dev/dl/go"${GO_VERSION}".linux-amd64.tar.gz
+      tar -C "${GO_TOOLCHAIN_DIR}" -xzf "${GO_TOOLCHAIN_DIR}/go${GO_VERSION}.linux-amd64.tar.gz"
+      export PATH=${GO_TOOLCHAIN_DIR}/go/bin:$PATH
     fi
   popd
+
+  # OpenShift CI build roots export GOFLAGS=-mod=vendor, which is correct for the
+  # operator module. The submodule is a separate Go module without a vendor/
+  # directory, so building its tests with -mod=vendor fails with
+  # "inconsistent vendoring". Drop -mod=vendor and resolve from the module cache.
+  local operand_goflags="${GOFLAGS:-}"
+  operand_goflags="${operand_goflags//-mod=vendor/}"
+  export GOFLAGS="${operand_goflags} -mod=readonly"
 
   # SCHEDULER_PROVIDER=kubernetes selects the upstream "WorkloadAwareScheduling"-labeled
   # gang scheduling tests (OCP 5.1 Tech Preview requires the GenericWorkload feature gate
@@ -184,7 +194,7 @@ function run_e2e_operand_tests() {
   fi
 
   LWS_NAMESPACE=openshift-lws-operator SCHEDULER_PROVIDER="${SCHEDULER_PROVIDER:-}" \
-    $GINKGO "${GINKGO_JUNIT_OPTS}" "${LABEL_FILTER_OPTS[@]}" "${SKIP_OPTS[@]}" -v --skip-package="${SKIP_PACKAGE}" "${CLONE_PATH}/test/e2e/..."
+    $GINKGO "${GINKGO_JUNIT_OPTS}" "${LABEL_FILTER_OPTS[@]}" "${SKIP_OPTS[@]}" -v --skip-package="${SKIP_PACKAGE}" "${LWS_SRC}/test/e2e/..."
 
   if [ "${RUN_UPGRADE_TEST:-true}" != "true" ]; then
     echo "Skipping e2e upgrade tests (RUN_UPGRADE_TEST=${RUN_UPGRADE_TEST})"
@@ -199,7 +209,7 @@ function run_e2e_operand_tests() {
   LWS_UPGRADE_PHASE=before \
   LWS_UPGRADE_SNAPSHOT_PATH="$SNAPSHOT_PATH" \
   IMAGE_TAG="$RELATED_IMAGE_OPERAND_IMAGE" \
-    $GINKGO "${GINKGO_JUNIT_OPTS}" -v "${CLONE_PATH}/test/e2e/upgrade"
+    $GINKGO "${GINKGO_JUNIT_OPTS}" -v "${LWS_SRC}/test/e2e/upgrade"
 
   echo "Upgrading operand image"
   oc set env deployment/openshift-lws-operator \
@@ -214,7 +224,7 @@ function run_e2e_operand_tests() {
   LWS_UPGRADE_PHASE=after \
   LWS_UPGRADE_SNAPSHOT_PATH="$SNAPSHOT_PATH" \
   IMAGE_TAG="$RELATED_IMAGE_OPERAND_IMAGE" \
-    $GINKGO "${GINKGO_JUNIT_OPTS}" -v "${CLONE_PATH}/test/e2e/upgrade"
+    $GINKGO "${GINKGO_JUNIT_OPTS}" -v "${LWS_SRC}/test/e2e/upgrade"
 
   rm -f "$SNAPSHOT_PATH"
 }

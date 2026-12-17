@@ -21,6 +21,7 @@ find_files() {
         -o -wholename './release' \
         -o -wholename './target' \
         -o -wholename './.git' \
+        -o -wholename './upstream' \
         -o -wholename '*/third_party/*' \
         -o -wholename '*/Godeps/*' \
         -o -wholename '*/vendor/*' \
