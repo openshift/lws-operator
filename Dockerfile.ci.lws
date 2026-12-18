@@ -1,0 +1,22 @@
+# CI build of the LeaderWorkerSet operand from the kubernetes-sigs/lws submodule (upstream/lws/src).
+FROM registry.ci.openshift.org/ocp/builder:rhel-9-golang-1.27-openshift-5.2 AS builder
+ARG TARGETOS
+ARG TARGETARCH
+
+WORKDIR /workspace
+COPY . .
+RUN ./upstream/lws/build.sh
+
+FROM registry.ci.openshift.org/ocp/5.1:base-rhel9
+WORKDIR /
+COPY --from=builder /workspace/upstream/lws/src/bin/manager .
+RUN mkdir /licenses
+COPY --from=builder /workspace/upstream/lws/src/LICENSE /licenses/.
+USER 65532:65532
+
+LABEL io.k8s.display-name="OpenShift LeaderWorkerSet Operand based on RHEL 9" \
+      io.k8s.description="This is the LeaderWorkerSet operand component of OpenShift based on RHEL 9" \
+      io.openshift.tags="openshift,operand,leaderworkerset,lws" \
+      maintainer="AOS workloads team, <aos-workloads-staff@redhat.com>"
+
+ENTRYPOINT ["/manager"]

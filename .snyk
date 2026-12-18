@@ -5,3 +5,12 @@ exclude:
   global:
     - vendor/**
     - "**/*_test.go"
+    # Pre-existing findings in the upstream kubernetes-sigs/lws submodule.
+    # These are upstream dev/release tooling, perf-test code, and a non-crypto
+    # hash used for naming; fixes belong upstream, not in this repo.
+    - upstream/lws/src/hack/releasing/snapshot-docs.py
+    - upstream/lws/src/hack/releasing/test_docs_version_links.py
+    - upstream/lws/src/pkg/utils/utils.go
+    - upstream/lws/src/site/scripts/compact-animation-hits.mjs
+    - upstream/lws/src/test/performance/runner/main.go
+    - upstream/lws/src/test/performance/runner/metrics.go
