@@ -98,6 +98,16 @@ test-e2e-operand: ginkgo
 	RUN_OPERAND_TEST=true GINKGO=$(GINKGO) hack/e2e-test.sh
 .PHONY: test-e2e-operand
 
+# Run the upstream WorkloadAwareScheduling-labeled gang scheduling e2e tests against an
+# OpenShift 5.1 Tech Preview cluster (TechPreviewNoUpgrade feature set, which enables
+# GenericWorkload). Requires scheduling.k8s.io/v1beta1 to be served, a cluster-admin
+# kubeconfig, and pull access to docker.io for the test pod image.
+# The "Should keep the gang pending until enough capacity is available" spec is skipped
+# because its capacity-blocker pod violates the restricted PodSecurity admission on OCP.
+test-e2e-operand-was: ginkgo
+	RUN_OPERAND_TEST=true RUN_UPGRADE_TEST=false SCHEDULER_PROVIDER=kubernetes E2E_LABEL_FILTER=WorkloadAwareScheduling E2E_SKIP='Should keep the gang pending until enough capacity is available' GINKGO=$(GINKGO) hack/e2e-test.sh
+.PHONY: test-e2e-operand-was
+
 generate-bundle:
 	operator-sdk generate bundle --input-dir deploy --version 1.3.0 --channels=stable --default-channel=stable --package leader-worker-set --output-dir=.
 .PHONY: generate-bundle
