@@ -66,8 +66,8 @@ and N02 follows the advertised modes, so the script keeps working when the insta
 * **U03a fails:** 1.0.1 → 1.1.0 is blocked by the default `Strict` CRD upgrade safety check
   (1.1.0 adds a CEL rule to `leaderworkersetoperators.operator.openshift.io`); U03 passes with
   `enforcement: None`. U02: there is no direct 1.0.1 → 1.1.1 edge.
-* **U05 failed in two runs, not yet explained:** right after 1.1.0 → 1.1.1, creating a
-  `LeaderWorkerSet` failed for over two minutes with `no endpoints available for service
+* **U05 failed in all three runs, not yet explained:** right after 1.1.0 → 1.1.1, creating a
+  `LeaderWorkerSet` failed for two to seven minutes with `no endpoints available for service
   "lws-webhook-service"`, although `lws-controller-manager` reported Available.
 * **M02 fails:** the ClusterExtension won't adopt the `leaderworkersetoperators.operator.openshift.io`
   CRD that OLMv0 left behind (`ObjectCollision`). M03 runs the procedure that keeps workloads.
