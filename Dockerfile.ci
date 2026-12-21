@@ -1,10 +1,15 @@
 FROM registry.ci.openshift.org/ocp/builder:rhel-9-golang-1.27-openshift-5.2 AS builder
 WORKDIR /go/src/github.com/openshift/lws-operator
 COPY . .
+
+ENV GOEXPERIMENT=strictfipsruntime
+ENV GOFIPS140=v1.26.0
+ENV CGO_ENABLED=0
+
 RUN make build --warn-undefined-variables \
       && gzip lws-operator-tests-ext
 
-FROM registry.ci.openshift.org/ocp/5.1:base-rhel9
+FROM registry.ci.openshift.org/ocp/5.2:base-rhel9
 COPY --from=builder /go/src/github.com/openshift/lws-operator/lws-operator /usr/bin/
 COPY --from=builder /go/src/github.com/openshift/lws-operator/lws-operator-tests-ext.gz /usr/bin/
 RUN mkdir /licenses
