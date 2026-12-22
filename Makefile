@@ -27,6 +27,31 @@ include $(addprefix ./vendor/github.com/openshift/build-machinery-go/make/, \
 GO_TEST_PACKAGES :=./pkg/... ./cmd/...
 GO_BUILD_FLAGS :=-trimpath -tags strictfipsruntime,no_openssl
 
+# Settings every FIPS image must carry. check-payload inspects built binaries
+# but cannot detect that these were never set. GO_BUILD_FLAGS is checked
+# expanded, not grepped: a later assignment could silently drop the tags.
+FIPS_DOCKERFILES     := Dockerfile Dockerfile.ci
+FIPS_DOCKER_REQUIRED := GOEXPERIMENT=strictfipsruntime GOFIPS140=v1.26.0 CGO_ENABLED=0
+FIPS_BUILD_TAGS      := strictfipsruntime no_openssl
+FIPS_FORBIDDEN       := boringcrypto crypto/tls/fipsonly
+
+.PHONY: verify-fips
+verify-fips:
+	@rc=0; \
+	for t in $(FIPS_BUILD_TAGS); do \
+		echo '$(GO_BUILD_FLAGS)' | grep -qF -- "$$t" || { echo "FIPS: GO_BUILD_FLAGS is missing build tag '$$t' (expanded to: $(GO_BUILD_FLAGS))"; rc=1; }; \
+	done; \
+	for f in $(FIPS_DOCKERFILES); do \
+		for s in $(FIPS_DOCKER_REQUIRED); do \
+			grep -qF -- "$$s" "$$f" || { echo "FIPS: $$f is missing required setting: $$s"; rc=1; }; \
+		done; \
+		for s in $(FIPS_FORBIDDEN); do \
+			if grep -qF -- "$$s" "$$f"; then echo "FIPS: $$f must not use: $$s"; rc=1; fi; \
+		done; \
+	done; \
+	if [ $$rc -ne 0 ]; then echo "FIPS build settings check failed"; exit 1; fi; \
+	echo "FIPS build settings OK"
+
 IMAGE_REGISTRY := registry.ci.openshift.org
 
 # This will call a macro called "build-image" which will generate image specific targets based on the parameters:
