@@ -373,37 +373,67 @@ spec:
                 - create
                 - update
                 - patch
-                - delete
             - apiGroups:
                 - ""
               resources:
                 - serviceaccounts
-                - secrets
-                - endpoints
-                - configmaps
-                - pods
-                - services
-                - events
               verbs:
                 - create
-                - delete
                 - get
                 - list
+                - watch
                 - patch
                 - update
+            - apiGroups:
+                - ""
+              resources:
+                - secrets
+                - endpoints
+                - pods
+              verbs:
+                - get
+                - list
                 - watch
+            - apiGroups:
+                - ""
+              resources:
+                - configmaps
+                - services
+              verbs:
+                - create
+                - get
+                - list
+                - watch
+                - patch
+                - update
+            - apiGroups:
+                - ""
+              resources:
+                - events
+              verbs:
+                - get
+                - list
+                - watch
+                - create
+                - patch
             - apiGroups:
                 - apps
               resources:
                 - deployments
-                - replicasets
               verbs:
                 - create
-                - delete
                 - get
                 - list
+                - watch
                 - patch
                 - update
+            - apiGroups:
+                - apps
+              resources:
+                - replicasets
+              verbs:
+                - get
+                - list
                 - watch
             - apiGroups:
                 - monitoring.coreos.com
@@ -411,12 +441,11 @@ spec:
                 - servicemonitors
               verbs:
                 - get
-                - watch
                 - list
+                - watch
                 - create
-                - update
                 - patch
-                - delete
+                - update
             - apiGroups:
                 - cert-manager.io
               resources:
@@ -434,12 +463,11 @@ spec:
                 - networkpolicies
               verbs:
                 - create
-                - delete
                 - get
                 - list
+                - watch
                 - patch
                 - update
-                - watch
             - apiGroups:
                 - ""
               resources:
@@ -451,7 +479,6 @@ spec:
                 - create
                 - update
                 - patch
-                - delete
             - apiGroups:
                 - coordination.k8s.io
               resources:
@@ -463,7 +490,6 @@ spec:
                 - create
                 - update
                 - patch
-                - delete
             - apiGroups:
                 - ""
                 - events.k8s.io
@@ -555,7 +581,7 @@ spec:
       type: SingleNamespace
     - supported: false
       type: MultiNamespace
-    - supported: false
+    - supported: true
       type: AllNamespaces
   keywords:
     - leader-worker-set
