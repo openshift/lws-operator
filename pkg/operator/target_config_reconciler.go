@@ -24,6 +24,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 	appsv1lister "k8s.io/client-go/listers/apps/v1"
 	v1 "k8s.io/client-go/listers/core/v1"
+	"k8s.io/klog/v2"
 	"k8s.io/utils/ptr"
 
 	operatorv1 "github.com/openshift/api/operator/v1"
@@ -163,6 +164,15 @@ func (c *TargetConfigReconciler) sync(ctx context.Context, syncCtx factory.SyncC
 		UID:        leaderWorkerSetOperator.UID,
 	}
 
+	serviceMonitorRegistered, err := isResourceRegistered(c.discoveryClient, schema.GroupVersionKind{
+		Group:   "monitoring.coreos.com",
+		Version: "v1",
+		Kind:    "ServiceMonitor",
+	})
+	if err != nil {
+		return fmt.Errorf("unable to check if ServiceMonitor is registered: %w", err)
+	}
+
 	specAnnotations := make(map[string]string)
 
 	_, _, err = c.manageClusterRoleManager(ctx, ownerReference)
@@ -210,9 +220,13 @@ func (c *TargetConfigReconciler) sync(ctx context.Context, syncCtx factory.SyncC
 		return err
 	}
 
-	_, _, err = c.manageRoleMonitoring(ctx, ownerReference)
-	if err != nil {
-		return err
+	if serviceMonitorRegistered {
+		_, _, err = c.manageRoleMonitoring(ctx, ownerReference)
+		if err != nil {
+			return err
+		}
+	} else {
+		klog.V(4).Infof("ServiceMonitor CRD (monitoring.coreos.com/v1) is not registered on the cluster, skipping Prometheus monitoring Role")
 	}
 
 	_, _, err = c.manageRoleBinding(ctx, ownerReference)
@@ -220,9 +234,11 @@ func (c *TargetConfigReconciler) sync(ctx context.Context, syncCtx factory.SyncC
 		return err
 	}
 
-	_, _, err = c.manageRoleBindingMonitoring(ctx, ownerReference)
-	if err != nil {
-		return err
+	if serviceMonitorRegistered {
+		_, _, err = c.manageRoleBindingMonitoring(ctx, ownerReference)
+		if err != nil {
+			return err
+		}
 	}
 
 	_, _, err = c.manageServiceWebhook(ctx, ownerReference)
@@ -298,9 +314,11 @@ func (c *TargetConfigReconciler) sync(ctx context.Context, syncCtx factory.SyncC
 		return err
 	}
 
-	_, _, err = c.manageServiceMonitor(ctx, ownerReference)
-	if err != nil {
-		return err
+	if serviceMonitorRegistered {
+		_, _, err = c.manageServiceMonitor(ctx, ownerReference)
+		if err != nil {
+			return err
+		}
 	}
 
 	// Apply operand NetworkPolicy
