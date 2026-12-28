@@ -5,7 +5,7 @@ This file provides guidance for AI agents working with the OpenShift LeaderWorke
 ## Overview
 
 **What is LeaderWorkerSet Operator?**
-An OpenShift operator that deploys and manages the [LeaderWorkerSet (LWS) controller](https://github.com/kubernetes-sigs/lws) on OpenShift clusters via the [OpenShift fork](https://github.com/openshift/kubernetes-sigs-lws) (tracked by `operand-git-ref`). LeaderWorkerSet is a Kubernetes API for deploying groups of pods as a unit of replication, primarily targeting AI/ML inference workloads — especially multi-host inference where an LLM is sharded across multiple devices/nodes.
+An OpenShift operator that deploys and manages the [LeaderWorkerSet (LWS) controller](https://github.com/kubernetes-sigs/lws) on OpenShift clusters. The operand is built from a git submodule of upstream `kubernetes-sigs/lws` at `upstream/lws/src`, tracking `main` (see [docs/upstream-submodule.md](docs/upstream-submodule.md)). LeaderWorkerSet is a Kubernetes API for deploying groups of pods as a unit of replication, primarily targeting AI/ML inference workloads — especially multi-host inference where an LLM is sharded across multiple devices/nodes.
 
 The operator follows the **operator-operand pattern**: the operator itself manages the lifecycle of the LWS controller (the "operand"), which in turn manages `LeaderWorkerSet` custom resources created by end users. The operand runs as a Deployment (`lws-controller-manager`) in the `openshift-lws-operator` namespace.
 
@@ -23,7 +23,10 @@ make test-e2e-operand  # Upstream LWS operand E2E tests
 make generate     # Run all codegen (clients, CRD, controller manifests, CSV)
 make regen-crd    # Regenerate CRD from Go types using controller-gen
 make generate-clients          # Generate typed clients/informers/listers
-make generate-controller-manifests  # Pull upstream LWS manifests via kustomize
+make generate-controller-manifests  # Generate operand manifests from the upstream/lws/src submodule via kustomize
+make submodule-workflow       # Bump upstream/lws/src to upstream main and regenerate manifests
+make build-operand            # Build the operand binary from the submodule
+make image-operand            # Build the operand image from the submodule (OPERAND_IMAGE, OPERAND_BUILD_ARGS)
 ```
 
 Go version: see `go.mod`.
@@ -59,7 +62,8 @@ Go version: see `go.mod`.
 | `bundle.Dockerfile` | OLM operator bundle image |
 | `Makefile` | Build targets (includes `build-machinery-go`) |
 | `go.mod` | Go module dependencies |
-| `operand-git-ref` | Git ref for upstream LWS operand |
+| `upstream/lws/` | Operand source: `src/` submodule of kubernetes-sigs/lws (main), `build.sh`, carry `patch/`es |
+| `Dockerfile.lws` / `Dockerfile.ci.lws` | Operand image builds (Konflux / CI) from the submodule |
 
 ## Controller Pattern
 
@@ -153,9 +157,10 @@ The operator runs two controllers, wired in `pkg/operator/starter.go` via the li
 
 ### Updating Upstream LWS Manifests
 
-1. Update the `operand-git-ref` file with the desired upstream git ref
-2. Run `make generate-controller-manifests`
-3. Verify: `make verify`
+1. Run `make submodule-workflow` (bumps `upstream/lws/src` to upstream `main` and regenerates manifests), or check out a specific ref in `upstream/lws/src` and run `make generate-controller-manifests`
+2. Verify: `make verify && make verify-controller-manifests`
+3. Commit the submodule pointer together with the regenerated `bindata/` and `deploy/` changes
+4. Never edit files inside `upstream/lws/src`; downstream changes go in `upstream/lws/patch/` (see `docs/upstream-submodule.md`)
 
 ## Testing
 
@@ -165,7 +170,7 @@ The operator runs two controllers, wired in `pkg/operator/starter.go` via the li
   - Operand pod delete and recovery
   - NodePlacement propagation to operand deployment
   - ManagementState transitions (Managed/Unmanaged/Removed) with scaling
-- **Operand E2E tests:** `make test-e2e-operand` — clones upstream LWS repo and runs its test suite against the deployed operand.
+- **Operand E2E tests:** `make test-e2e-operand` — runs the upstream LWS e2e suite from the `upstream/lws/src` submodule against the deployed operand.
 - Run operator E2E with: `make test-e2e` (requires `OPERATOR_IMAGE`, `RELATED_IMAGE_OPERAND_IMAGE`, `KUBECONFIG` env vars).
 
 ## Additional Resources
@@ -174,5 +179,5 @@ The operator runs two controllers, wired in `pkg/operator/starter.go` via the li
 - [README.md](README.md) — User-facing documentation and getting started guide
 - [OpenShift library-go](https://github.com/openshift/library-go) — Controller factory patterns and operator helpers
 - [kubernetes-sigs/lws](https://github.com/kubernetes-sigs/lws) — Upstream LeaderWorkerSet controller
-- [openshift/kubernetes-sigs-lws](https://github.com/openshift/kubernetes-sigs-lws) — OpenShift fork of LWS
+- [docs/upstream-submodule.md](docs/upstream-submodule.md) — Why and how the operand is managed as a submodule
 - [cert-manager](https://cert-manager.io/) — TLS certificate management used by this operator

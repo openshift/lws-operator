@@ -1,7 +1,7 @@
 # LeaderWorkerSet Operator
 
 The LeaderWorkerSet Operator provides the ability to deploy a
-[LWS](https://github.com/openshift/kubernetes-sigs-lws) in OpenShift.
+[LWS](https://github.com/kubernetes-sigs/lws) in OpenShift.
 
 ## Releases
 

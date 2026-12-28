@@ -19,9 +19,9 @@ set -o pipefail
 SCRIPT_ROOT="$(realpath "$(dirname "$(readlink -f "$0")")"/..)"
 LWS_ASSETS_DIR="${SCRIPT_ROOT}/bindata/assets/lws-controller-generated"
 LWS_DEPLOY_DIR="${SCRIPT_ROOT}/deploy"
-LWS_CONTROLLER_DIR="${LWS_CONTROLLER_DIR:-${HOME}/go/src/sigs.k8s.io/lws}"
-
-LWS_BRANCH_OR_TAG="${LWS_BRANCH_OR_TAG:-"$(cat "${SCRIPT_ROOT}/operand-git-ref")"}"
+# The operand source is the kubernetes-sigs/lws git submodule pinned in this repo.
+# Run `git submodule update --init` (or `make submodule-init`) before running this script.
+LWS_CONTROLLER_DIR="${LWS_CONTROLLER_DIR:-${SCRIPT_ROOT}/upstream/lws/src}"
 LWS_NAMESPACE="${LWS_NAMESPACE:-openshift-lws-operator}"
 
 # Ensure yq is installed
@@ -30,8 +30,8 @@ if ! command -v yq &> /dev/null; then
     go install -mod=readonly github.com/mikefarah/yq/v4@v4.45.1
 fi
 
-if [ ! -d "${LWS_CONTROLLER_DIR}" ]; then
-  echo "${LWS_CONTROLLER_DIR} is not a valid directory" >&2
+if [ ! -f "${LWS_CONTROLLER_DIR}/go.mod" ]; then
+  echo "${LWS_CONTROLLER_DIR} is not populated, run: git submodule update --init" >&2
   exit 1
 fi
 if [ -d "${LWS_ASSETS_DIR}" ];then
@@ -47,12 +47,6 @@ pushd "${LWS_CONTROLLER_DIR}"
   # ensure kustomize exists or download it
   GOFLAGS='-mod=readonly' make kustomize
 
-  ORIGINAL_GIT_BRANCH_OR_COMMIT="$(git branch --show-current)"
-  if [[ -z "${ORIGINAL_GIT_BRANCH_OR_COMMIT}" ]]; then
-      ORIGINAL_GIT_BRANCH_OR_COMMIT="$(git rev-parse HEAD)"
-  fi
-
-  git checkout "${LWS_BRANCH_OR_TAG}"
     # backup kustomization.yaml and edit the default values
     pushd "${LWS_CONTROLLER_DIR}/config/default"
       cp "${LWS_CONTROLLER_DIR}/config/default/kustomization.yaml" "${SCRIPT_ROOT}/_tmp/lws_kustomization.yaml.bak"
@@ -81,8 +75,8 @@ pushd "${LWS_CONTROLLER_DIR}"
     mv "${SCRIPT_ROOT}/_tmp/lws_crd_kustomization.yaml.bak" "${LWS_CONTROLLER_DIR}/config/crd/kustomization.yaml"
     mv "${SCRIPT_ROOT}/_tmp/lws_components_manager_kustomization.yaml.bak" "${LWS_CONTROLLER_DIR}/config/manager/kustomization.yaml"
     mv "${SCRIPT_ROOT}/_tmp/lws_components_prometheus_kustomization.yaml.bak" "${LWS_CONTROLLER_DIR}/config/components/prometheus/kustomization.yaml"
-  git checkout "${ORIGINAL_GIT_BRANCH_OR_COMMIT}"
 popd
+rmdir "${SCRIPT_ROOT}/_tmp" 2>/dev/null || true
 
 # post processing
 pushd "${LWS_ASSETS_DIR}"

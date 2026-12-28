@@ -1,0 +1,4 @@
+[submodule "upstream/lws/src"]
+	path = upstream/lws/src
+	url = https://github.com/kubernetes-sigs/lws.git
+	branch = main

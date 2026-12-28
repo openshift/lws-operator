@@ -1,0 +1,47 @@
+# Builds the LeaderWorkerSet operand from the kubernetes-sigs/lws submodule (upstream/lws/src).
+# BUILDER_IMAGE/BASE_IMAGE can be overridden for local builds without Red Hat registry access;
+# set GOEXPERIMENT= when the builder is upstream Go (no strictfipsruntime experiment).
+ARG BUILDER_IMAGE=registry.redhat.io/openshift/golang-builder:golang-builder-v1.27-rhel9
+ARG BASE_IMAGE=registry.access.redhat.com/ubi9/ubi-minimal:latest@sha256:969c614c9128a36df6652a1b2a4e8cd20f3bb8ee0e95b4a2942389d374e82d74
+
+FROM ${BUILDER_IMAGE} AS builder
+ARG TARGETOS
+ARG TARGETARCH
+ARG TARGETPLATFORM
+ARG GOEXPERIMENT=strictfipsruntime
+
+WORKDIR /workspace
+COPY . .
+RUN ./upstream/lws/build.sh
+
+FROM --platform=$TARGETPLATFORM ${BASE_IMAGE}
+WORKDIR /
+COPY --from=builder /workspace/upstream/lws/src/bin/manager .
+RUN mkdir /licenses
+COPY --from=builder /workspace/upstream/lws/src/LICENSE /licenses/.
+USER 65532:65532
+
+LABEL com.redhat.component="Leader Worker Set"
+LABEL cpe="cpe:/a:redhat:leader_worker_set:1.3::el9"
+LABEL name="leader-worker-set/lws-rhel9"
+LABEL release="1.1.0"
+LABEL version="1.1.0"
+LABEL url="https://github.com/kubernetes-sigs/lws"
+LABEL vendor="Red Hat, Inc."
+LABEL distribution-scope=public
+LABEL description="LeaderWorkerSet: An API for deploying a group of pods as a unit of replication. \
+                   It aims to address common deployment patterns of AI/ML inference workloads, \
+                   especially multi-host inference workloads where the LLM will be sharded \
+                   and run across multiple devices on multiple nodes."
+LABEL io.k8s.description="LeaderWorkerSet: An API for deploying a group of pods as a unit of replication. \
+                          It aims to address common deployment patterns of AI/ML inference workloads, \
+                          especially multi-host inference workloads where the LLM will be sharded \
+                          and run across multiple devices on multiple nodes."
+LABEL summary="LeaderWorkerSet: An API for deploying a group of pods as a unit of replication. \
+               It aims to address common deployment patterns of AI/ML inference workloads, \
+               especially multi-host inference workloads where the LLM will be sharded \
+               and run across multiple devices on multiple nodes."
+LABEL io.k8s.display-name="Leader Worker Set"
+LABEL io.openshift.tags="openshift,operand,leaderworkerset,lws"
+
+ENTRYPOINT ["/manager"]
