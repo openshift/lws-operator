@@ -3,7 +3,7 @@ WORKDIR /go/src/github.com/openshift/lws-operator
 COPY . .
 RUN make build --warn-undefined-variables
 
-FROM registry.redhat.io/rhel9-4-els/rhel-minimal:9.4-1798089119
+FROM registry.access.redhat.com/ubi9/ubi-minimal:latest@sha256:66d1fdeeb28ccb47a769750494fddba2b23ddbca7dc3958f67ede3ff1d501b3d
 COPY --from=builder /go/src/github.com/openshift/lws-operator/lws-operator /usr/bin/
 RUN mkdir /licenses
 COPY --from=builder /go/src/github.com/openshift/lws-operator/LICENSE /licenses/.
@@ -13,8 +13,8 @@ LABEL description="LeaderWorkerSet Operator manages the Leader Worker Set."
 LABEL name="leader-worker-set/lws-rhel9-operator"
 LABEL cpe="cpe:/a:redhat:leader_worker_set:1.0::el9"
 LABEL summary="LeaderWorkerSet Operator manages the Leader Worker Set."
-LABEL release="1.0.1"
-LABEL version="1.0.1"
+LABEL release="1.0.2"
+LABEL version="1.0.2"
 LABEL distribution-scope=public
 LABEL url="https://github.com/openshift/lws-operator"
 LABEL vendor="Red Hat, Inc."

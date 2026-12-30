@@ -19,7 +19,7 @@ RUN hack/replace-image.sh manifests $REPLACED_OPERATOR_IMG $OPERATOR_IMAGE
 RUN mkdir licenses
 COPY LICENSE licenses/.
 
-FROM registry.redhat.io/rhel9-4-els/rhel-minimal:9.4-1798089119
+FROM registry.access.redhat.com/ubi9/ubi-minimal:latest@sha256:66d1fdeeb28ccb47a769750494fddba2b23ddbca7dc3958f67ede3ff1d501b3d
 
 LABEL operators.operatorframework.io.bundle.mediatype.v1=registry+v1
 LABEL operators.operatorframework.io.bundle.manifests.v1=manifests/
@@ -39,8 +39,8 @@ LABEL cpe="cpe:/a:redhat:leader_worker_set:1.0::el9"
 LABEL description="Leader Worker Set Operator is based on the [LWS](https://lws.sigs.k8s.io/docs/) open source project. LeaderWorkerSet: An API for deploying a group of pods as a unit of replication. It aims to address common deployment patterns of AI/ML inference workloads, especially multi-host inference workloads where the LLM will be sharded and run across multiple devices on multiple nodes."
 LABEL distribution-scope="public"
 LABEL name="leader-worker-set/lws-operator-bundle"
-LABEL release="1.0.1"
-LABEL version="1.0.1"
+LABEL release="1.0.2"
+LABEL version="1.0.2"
 LABEL distribution-scope=public
 LABEL url="https://github.com/openshift/lws-operator"
 LABEL vendor="Red Hat, Inc."
