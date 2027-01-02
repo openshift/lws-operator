@@ -40,6 +40,13 @@ const (
 	oteNetworkPolicyName  = "lws-operand"
 
 	certManagerURL = "https://github.com/cert-manager/cert-manager/releases/download/v1.17.0/cert-manager.yaml"
+
+	// unmanagedSettleDuration is how long a manual scale must hold before we
+	// accept that the operator has stopped reconciling the operand. It needs
+	// to comfortably exceed the lag between managementState being written and
+	// the operator's informer cache observing it; reverts have been seen
+	// within the same second as the scale patch.
+	unmanagedSettleDuration = 20 * time.Second
 )
 
 //go:embed testdata/curl-test-pod.yaml
@@ -583,8 +590,7 @@ func testUnmanagedScaling(t testing.TB, ctx context.Context, kubeClient *k8sclie
 	waitForManagementState(t, ctx, lwsOperatorClient, operatorv1.Unmanaged)
 
 	klog.Infof("Scaling up to 3 replicas")
-	scaleDeployment(t, ctx, kubeClient, oteOperandName, 3)
-	verifyDeploymentReplicas(t, ctx, kubeClient, oteOperandName, 3)
+	scaleAndExpectStable(t, ctx, kubeClient, oteOperandName, 3, unmanagedSettleDuration)
 	verifyPodCount(t, ctx, kubeClient, oteOperatorNamespace, oteOperandLabel, 3)
 }
 
@@ -617,8 +623,7 @@ func testRemovedScaling(t testing.TB, ctx context.Context, kubeClient *k8sclient
 	waitForManagementState(t, ctx, lwsOperatorClient, operatorv1.Removed)
 
 	klog.Infof("Scaling up to 3 replicas")
-	scaleDeployment(t, ctx, kubeClient, oteOperandName, 3)
-	verifyDeploymentReplicas(t, ctx, kubeClient, oteOperandName, 3)
+	scaleAndExpectStable(t, ctx, kubeClient, oteOperandName, 3, unmanagedSettleDuration)
 	verifyPodCount(t, ctx, kubeClient, oteOperatorNamespace, oteOperandLabel, 3)
 }
 
@@ -662,8 +667,9 @@ func waitForManagementState(t testing.TB, ctx context.Context, lwsOperatorClient
 		"managementState should become %q", state)
 }
 
-func scaleDeployment(t testing.TB, ctx context.Context, kubeClient *k8sclient.Clientset, operandName string, replicas int32) {
-	t.Helper()
+// patchDeploymentReplicas sets spec.replicas without failing the test, so it
+// can be retried from inside a polling loop.
+func patchDeploymentReplicas(ctx context.Context, kubeClient *k8sclient.Clientset, operandName string, replicas int32) error {
 	patch := fmt.Sprintf(`{"spec":{"replicas":%d}}`, replicas)
 	_, err := kubeClient.AppsV1().Deployments(oteOperatorNamespace).Patch(
 		ctx,
@@ -671,7 +677,51 @@ func scaleDeployment(t testing.TB, ctx context.Context, kubeClient *k8sclient.Cl
 		types.StrategicMergePatchType,
 		[]byte(patch),
 		metav1.PatchOptions{})
-	if err != nil {
+	return err
+}
+
+// scaleAndExpectStable scales the operand deployment and only returns once the
+// new replica count has held steady for settle.
+//
+// The operator's TargetConfigController reads managementState through an
+// informer cache. For a short window after the state is switched away from
+// Managed, a sync that observed the previous value can still run to completion
+// and revert spec.replicas to the operator-managed value. Polling for the
+// desired count with a plain Eventually is therefore unsafe: it can be
+// satisfied by the brief transient between our patch and that revert, so the
+// test passes without the scale ever having stuck.
+//
+// Re-apply the patch until it survives the settle window instead, which both
+// removes the race and makes the assertion mean what it claims.
+func scaleAndExpectStable(t testing.TB, ctx context.Context, kubeClient *k8sclient.Clientset, operandName string, replicas int32, settle time.Duration) {
+	t.Helper()
+	o.Eventually(func() error {
+		if err := patchDeploymentReplicas(ctx, kubeClient, operandName, replicas); err != nil {
+			return fmt.Errorf("failed to scale deployment %s to %d replicas: %w", operandName, replicas, err)
+		}
+		for deadline := time.Now().Add(settle); time.Now().Before(deadline); {
+			deployment, err := kubeClient.AppsV1().Deployments(oteOperatorNamespace).Get(ctx, operandName, metav1.GetOptions{})
+			if err != nil {
+				return fmt.Errorf("failed to get deployment %s: %w", operandName, err)
+			}
+			if actual := ptr.Deref(deployment.Spec.Replicas, -1); actual != replicas {
+				return fmt.Errorf("replicas reverted to %d, operator is still reconciling", actual)
+			}
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(2 * time.Second):
+			}
+		}
+		return nil
+	}, 3*time.Minute, 5*time.Second).Should(
+		o.Succeed(),
+		"deployment %q should hold %d replicas while the operator is not Managed", operandName, replicas)
+}
+
+func scaleDeployment(t testing.TB, ctx context.Context, kubeClient *k8sclient.Clientset, operandName string, replicas int32) {
+	t.Helper()
+	if err := patchDeploymentReplicas(ctx, kubeClient, operandName, replicas); err != nil {
 		t.Fatalf("Failed to scale deployment %s to %d replicas: %v", operandName, replicas, err)
 	}
 }
@@ -710,7 +760,16 @@ func getPodCount(ctx context.Context, kubeClient *k8sclient.Clientset, namespace
 		klog.Errorf("Pod list error: %v\n", err)
 		return -1
 	}
-	return len(pods.Items)
+	// Pods that are terminating still appear in a List for some time after
+	// they have been deleted. Counting them lets an assertion be satisfied by
+	// a replica set that is already being scaled back down.
+	count := 0
+	for i := range pods.Items {
+		if pods.Items[i].DeletionTimestamp == nil {
+			count++
+		}
+	}
+	return count
 }
 
 func getOperandPod(ctx context.Context, kubeClient *k8sclient.Clientset) (*corev1.Pod, error) {
