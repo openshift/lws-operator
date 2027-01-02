@@ -66,6 +66,8 @@ Startup sequence:
 
 The operator uses OpenShift's `library-go` `controllercmd` framework, which provides leader election, health checks, and graceful shutdown.
 
+Before serving starts, the operator checks whether the cluster is OpenShift (the `config.openshift.io/v1` `ClusterVersion` resource is registered). On other clusters it skips reading the `extension-apiserver-authentication` ConfigMap in `kube-system`, which it is not allowed to read there by default. Without that ConfigMap, the operator's serving endpoint does not accept client certificates; bearer tokens still work. If detection fails, the operator assumes OpenShift and keeps the lookup.
+
 ## Custom Resource
 
 The `LeaderWorkerSetOperator` CRD (`operator.openshift.io/v1`) is cluster-scoped and defines:
