@@ -136,3 +136,66 @@ test-e2e-operand-was: ginkgo
 generate-bundle:
 	operator-sdk generate bundle --input-dir deploy --version 1.3.0 --channels=stable --default-channel=stable --package leader-worker-set --output-dir=.
 .PHONY: generate-bundle
+
+KIND ?= kind
+KIND_CLUSTER_NAME ?= lws-operator
+KIND_KUBE_CONTEXT := kind-$(KIND_CLUSTER_NAME)
+KUBECTL ?= kubectl
+CONTAINER_TOOL ?= docker
+DOCKERFILE ?= Dockerfile
+OPERATOR_IMAGE ?= localhost/lws-operator:dev
+OPERAND_IMAGE ?= registry.k8s.io/lws/lws:v1.1.0
+CERT_MANAGER_VERSION ?= v1.17.0
+
+.PHONY: kind-up
+kind-up:
+	$(KIND) get clusters | grep -qx '$(KIND_CLUSTER_NAME)' || $(KIND) create cluster --name '$(KIND_CLUSTER_NAME)'
+
+.PHONY: kind-down
+kind-down:
+	$(KIND) delete cluster --name '$(KIND_CLUSTER_NAME)'
+
+.PHONY: kind-install-cert-manager
+kind-install-cert-manager: kind-up
+	$(KUBECTL) --context '$(KIND_KUBE_CONTEXT)' apply -f https://github.com/cert-manager/cert-manager/releases/download/$(CERT_MANAGER_VERSION)/cert-manager.yaml
+	$(KUBECTL) --context '$(KIND_KUBE_CONTEXT)' -n cert-manager wait --for=condition=Available deployment --all --timeout=2m
+
+.PHONY: kind-build-image
+kind-build-image:
+	$(CONTAINER_TOOL) build -f '$(DOCKERFILE)' -t '$(OPERATOR_IMAGE)' .
+
+.PHONY: kind-load-image
+kind-load-image: kind-up kind-build-image
+ifeq ($(notdir $(CONTAINER_TOOL)),podman)
+	mkdir -p _output
+	$(CONTAINER_TOOL) save -o _output/lws-operator.tar '$(OPERATOR_IMAGE)'
+	$(KIND) load image-archive _output/lws-operator.tar --name '$(KIND_CLUSTER_NAME)'
+	$(RM) _output/lws-operator.tar
+else
+	$(KIND) load docker-image '$(OPERATOR_IMAGE)' --name '$(KIND_CLUSTER_NAME)'
+endif
+
+.PHONY: kind-deploy
+kind-deploy: kind-up kind-install-cert-manager kind-load-image
+	$(RM) -r _output/kind-deploy
+	mkdir -p _output/kind-deploy
+	cp deploy/*.yaml _output/kind-deploy/
+	sed -e 's|\$${OPERATOR_IMAGE}|$(OPERATOR_IMAGE)|g' \
+		-e 's|\$${OPERAND_IMAGE}|$(OPERAND_IMAGE)|g' \
+		-e 's|imagePullPolicy: Always|imagePullPolicy: IfNotPresent|g' \
+		deploy/05_deployment.yaml > _output/kind-deploy/05_deployment.yaml
+	$(KUBECTL) --context '$(KIND_KUBE_CONTEXT)' apply --server-side -f _output/kind-deploy/00_lws-operator.crd.yaml
+	$(KUBECTL) --context '$(KIND_KUBE_CONTEXT)' wait --for=condition=Established crd/leaderworkersetoperators.operator.openshift.io --timeout=60s
+	$(KUBECTL) --context '$(KIND_KUBE_CONTEXT)' apply --server-side -f _output/kind-deploy/
+	# kind does not bind a reader for the extension-apiserver-authentication configmap in kube-system (OpenShift does); without it the operator fails to start
+	$(KUBECTL) --context '$(KIND_KUBE_CONTEXT)' apply -f hack/kind/kube-system-rbac.yaml
+	$(KUBECTL) --context '$(KIND_KUBE_CONTEXT)' -n openshift-lws-operator rollout restart deployment/openshift-lws-operator
+	$(KUBECTL) --context '$(KIND_KUBE_CONTEXT)' -n openshift-lws-operator wait deployment/openshift-lws-operator --for=create --timeout=2m
+	$(KUBECTL) --context '$(KIND_KUBE_CONTEXT)' -n openshift-lws-operator wait deployment/openshift-lws-operator --for=condition=Available --timeout=5m
+	$(KUBECTL) --context '$(KIND_KUBE_CONTEXT)' -n openshift-lws-operator wait deployment/lws-controller-manager --for=create --timeout=2m
+	$(KUBECTL) --context '$(KIND_KUBE_CONTEXT)' -n openshift-lws-operator wait deployment/lws-controller-manager --for=condition=Available --timeout=5m
+
+.PHONY: kind-undeploy
+kind-undeploy:
+	$(KUBECTL) --context '$(KIND_KUBE_CONTEXT)' delete --ignore-not-found -f hack/kind/kube-system-rbac.yaml
+	$(KUBECTL) --context '$(KIND_KUBE_CONTEXT)' delete --ignore-not-found -f deploy/

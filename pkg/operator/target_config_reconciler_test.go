@@ -6,6 +6,8 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+
 	fakediscovery "k8s.io/client-go/discovery/fake"
 	"k8s.io/client-go/kubernetes/fake"
 	clienttesting "k8s.io/client-go/testing"
@@ -285,4 +287,43 @@ func TestManageConfigmapWithWorkloadAwareSchedulingAPIs(t *testing.T) {
 	} else if enable, ok := internalCertManagement["enable"].(bool); !ok || enable {
 		t.Errorf("expected internalCertManagement.enable to be false, got: %v", internalCertManagement["enable"])
 	}
+}
+
+func TestIsResourceRegisteredServiceMonitor(t *testing.T) {
+	serviceMonitorGVK := schema.GroupVersionKind{
+		Group:   "monitoring.coreos.com",
+		Version: "v1",
+		Kind:    "ServiceMonitor",
+	}
+
+	t.Run("not registered on cluster without prometheus operator", func(t *testing.T) {
+		kubeClient := fake.NewSimpleClientset()
+		found, err := isResourceRegistered(kubeClient.Discovery(), serviceMonitorGVK)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if found {
+			t.Error("expected ServiceMonitor not to be registered")
+		}
+	})
+
+	t.Run("registered when monitoring.coreos.com/v1 ServiceMonitor exists", func(t *testing.T) {
+		kubeClient := fake.NewSimpleClientset()
+		fakeDiscovery := kubeClient.Discovery().(*fakediscovery.FakeDiscovery)
+		fakeDiscovery.Resources = []*metav1.APIResourceList{
+			{
+				GroupVersion: "monitoring.coreos.com/v1",
+				APIResources: []metav1.APIResource{
+					{Name: "servicemonitors", Kind: "ServiceMonitor"},
+				},
+			},
+		}
+		found, err := isResourceRegistered(kubeClient.Discovery(), serviceMonitorGVK)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if !found {
+			t.Error("expected ServiceMonitor to be registered")
+		}
+	})
 }

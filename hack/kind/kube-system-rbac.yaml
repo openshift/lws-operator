@@ -1,0 +1,34 @@
+# Kind-only RBAC: allow the operator to read the extension-apiserver-authentication
+# configmap in kube-system, which library-go's delegating authentication watches.
+# kind clusters do not bind a reader role for it (unlike OpenShift), so the operator
+# fails to start without this. Do NOT ship this in OLM manifests; OpenShift provides
+# this access implicitly.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: openshift-lws-operator-extension-apiserver-authentication-reader
+  namespace: kube-system
+rules:
+  # resourceNames cannot restrict list/watch (they carry no object name), so list and
+  # watch must be granted for all configmaps in kube-system.
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["list", "watch"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["extension-apiserver-authentication"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: openshift-lws-operator-extension-apiserver-authentication-reader
+  namespace: kube-system
+subjects:
+  - kind: ServiceAccount
+    name: openshift-lws-operator
+    namespace: openshift-lws-operator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: openshift-lws-operator-extension-apiserver-authentication-reader
